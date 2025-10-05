@@ -2,73 +2,76 @@ pipeline {
     agent any
 
     environment {
-        // Define deployment folder
-        DEPLOY_DIR = "C:\\Users\\Public\\DeakinWebApp"
+        // Netlify environment variables
+        NETLIFY_AUTH_TOKEN = credentials('netlify-auth-token') // stored in Jenkins credentials
+        NETLIFY_SITE_ID = '<your-netlify-site-id>'
+        BUILD_DIR = 'dist' // or 'build', depending on your app
+        PIPELINE_NAME = 'WebApp_CI_CD_Pipeline'
     }
 
     stages {
 
         stage('Checkout') {
             steps {
-                echo 'Pulling code from GitHub...'
-                git 'https://github.com/<Piya2003-coder>/<your-repo>.git'
+                echo 'Checking out code from GitHub...'
+                git 'https://github.com/<Piya2003-coder>/<jenkinsfiel>.git'
             }
         }
 
         stage('Build') {
             steps {
-                echo 'Building the application...'
-                // For Java web app, compile:
-                bat 'javac *.java'
-                
-                // For Node.js or other web apps, replace with:
-                // bat 'npm install'
+                echo 'Building the web application...'
+                // For Node.js static web app
+                bat 'npm install'
+                bat 'npm run build'
             }
         }
 
         stage('Test') {
             steps {
                 echo 'Running tests...'
-                // For Java JUnit tests:
-                // bat 'java -cp .;junit-4.13.2.jar org.junit.runner.JUnitCore YourTestClass'
-                
-                // For Node.js/JS apps:
-                // bat 'npm test'
-                
-                // Placeholder simple test:
-                bat 'echo "Test passed!"'
+                // Replace with actual test command for your project
+                bat 'npm test'
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy to Netlify') {
             steps {
-                echo 'Deploying the web application...'
-                bat "mkdir \"%DEPLOY_DIR%\""
-                
-                // Copy all web files to deploy directory
-                bat "copy /Y *.html \"%DEPLOY_DIR%\""
-                bat "copy /Y *.css \"%DEPLOY_DIR%\""
-                bat "copy /Y *.js \"%DEPLOY_DIR%\""
-                
-                // For Java web apps, copy compiled .class files
-                bat "copy /Y *.class \"%DEPLOY_DIR%\""
-            }
-        }
-
-        stage('Verify Deployment') {
-            steps {
-                echo 'Opening deployed application in browser...'
-                bat "start \"\" \"%DEPLOY_DIR%\\index.html\""
+                echo 'Deploying to Netlify...'
+                // Deploy build directory to Netlify
+                bat "npx netlify deploy --prod --dir=${BUILD_DIR} --site=${NETLIFY_SITE_ID}"
             }
         }
     }
 
     post {
         success {
-            echo 'Pipeline completed successfully!'
+            echo 'Pipeline succeeded. Sending success email...'
+
+            // Generate a simple build log as attachment
+            bat 'type nul > build.log'  // placeholder for build log; replace with actual log if needed
+
+            // Send email notification
+            emailext (
+                subject: "${Project} - SUCCESS",
+                body: "The pipeline ${Project} has executed successfully.\n\nBuild log attached for reference.",
+                to: 'team@example.com',
+                attachmentsPattern: 'build.log'
+            )
         }
+
         failure {
-            echo 'Pipeline failed. Check console output for errors.'
+            echo 'Pipeline failed. Sending failure email...'
+
+            // Generate a simple failure log as attachment
+            bat 'type nul > build.log'  // placeholder; replace with actual log
+
+            emailext (
+                subject: "${Project} - FAILURE",
+                body: "The pipeline ${Project} has failed. Please check the console output for details.\n\nBuild log attached for reference.",
+                to: 'team@gmail.com',
+                attachmentsPattern: 'build.log'
+            )
         }
     }
 }
